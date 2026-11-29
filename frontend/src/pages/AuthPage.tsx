@@ -70,7 +70,6 @@ export default function AuthPage() {
         navigate('/games', { replace: true })
       }
     } catch (err: unknown) {
-      // email не очищаем, показываем только сообщение Supabase
       setError(err instanceof Error ? err.message : 'Не удалось выполнить запрос.')
     } finally {
       setPending(false)

@@ -43,6 +43,7 @@ export function GameDetailsPage({ games, onDelete }: GameDetailsPageProps) {
         <section>
             <h1>{game.title}</h1>
             <p>{game.description}</p>
+            <p>Жанр: {game.genre}</p>
             <p>Статус прохождения: {game.status}</p>
             <Link to={`/games/${game.id}/edit`}>Редактирование</Link>
             <button type="button" onClick={() => handleDelete(game)} disabled={pending}>

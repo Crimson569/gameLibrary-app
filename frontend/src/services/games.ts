@@ -1,25 +1,35 @@
 import type { Game } from "../types/game"
 import type { GameDraft } from "../types/game"
 import { supabase } from "../lib/supabase"
+import type { GameFilters } from "./gameFilters"
 
 type GameRow = {
     id: string
     title: string
     description: string
     status: Game['status']
-    genre: string
+    genre_id: string
     created_at: string
+    genres: { id: string; name: string } | null
 }
 
-const gameColumns = 'id, title, description, status, genre, created_at'
+const gameColumns = `
+    id, title, description, status, genre_id, created_at,
+    genres(id, name)
+`
 
 function fromRow(row: GameRow): Game {
+    if (!row.genres) {
+        throw new Error(`Не удалось получить жанр игры ${row.id}`)
+    }
+
     return {
         id: row.id,
         title: row.title,
         description: row.description,
         status: row.status,
-        genre: row.genre
+        genreId: row.genre_id,
+        genre: row.genres.name,
     }
 }
 
@@ -28,18 +38,36 @@ function toWrite(draft: GameDraft) {
         title: draft.title.trim(),
         description: draft.description.trim(),
         status: draft.status,
-        genre: draft.genre.trim(),
+        genre_id: draft.genreId,
     }
 }
 
-export async function getGames(): Promise<Game[]> {
-    const { data, error } = await supabase
+export async function getGames(filters: GameFilters): Promise<Game[]> {
+    let request = supabase
         .from('games')
         .select(gameColumns)
         .order('created_at', { ascending: false })
+
+    const query = filters.query.trim()
+
+    if (query) {
+        request = request.ilike('title', `%${query}%`)
+    }
+
+    if (filters.status !== 'all') {
+        request = request.eq('status', filters.status)
+    }
+
+    if (filters.genreId !== 'all') {
+        request = request.eq('genre_id', filters.genreId)
+    }
+
+    const { data, error } = await request
         .overrideTypes<GameRow[], { merge: false }>()
 
-    if (error) throw new Error(`Не удалось загрузить игры: ${error.message}`)
+    if (error) {
+        throw new Error(`Не удалось загрузить игры: ${error.message}`)
+    }
 
     return data.map(fromRow)
 }
@@ -59,16 +87,21 @@ export async function createGame(draft: GameDraft): Promise<Game> {
 
 export async function updateGame(
     id: string,
-    draft: GameDraft,
-): Promise<void> {
-    const { error } = await supabase
+    draft: GameDraft
+): Promise<Game> {
+    const { data, error } = await supabase
         .from('games')
         .update(toWrite(draft))
         .eq('id', id)
+        .select(gameColumns)
+        .single()
+        .overrideTypes<GameRow, { merge: false }>()
 
     if (error) {
         throw new Error(`Не удалось изменить игру: ${error.message}`)
     }
+
+    return fromRow(data)
 }
 
 export async function deleteGame(id: string): Promise<void> {

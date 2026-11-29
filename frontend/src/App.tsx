@@ -12,12 +12,17 @@ import { useAuth } from './hooks/useAuth'
 import AuthPage from './pages/AuthPage'
 import { RequireAuth } from './auth/RequireAuth'
 import { getGames, createGame as createGameRequest, updateGame as updateGameRequest, deleteGame as deleteGameRequest } from './services/games'
+import { type GameFilters, emptyGameFilters } from './services/gameFilters'
+
 
 export default function App() {
     const auth = useAuth()
     const userId = auth.status === 'authenticated' ? auth.session.user.id : null
 
     const [games, setGames] = useState<Game[]>([])
+    const [filteredGames, setFilteredGames] = useState<Game[]>([])
+    const [appliedFilters, setAppliedFilters] =
+        useState<GameFilters>(emptyGameFilters)
     const [loadedFor, setLoadedFor] = useState<string | null>(null)
     const [loadError, setLoadError] = useState('')
     const [reloadKey, setReloadKey] = useState(0)
@@ -25,17 +30,19 @@ export default function App() {
     const loading = userId !== null && loadedFor !== userId && loadError === ''
 
     useEffect(() => {
-        // при выходе или смене пользователя старый список очищается до нового запроса
         setGames([])
+        setFilteredGames([])
+        setAppliedFilters(emptyGameFilters)
         setLoadedFor(null)
         setLoadError('')
         if (userId === null) return
 
         let active = true
-        getGames()
+        getGames({ query: '', status: 'all', genreId: 'all' })
             .then((list) => {
                 if (!active) return
                 setGames(list)
+                setFilteredGames(list)
                 setLoadedFor(userId)
             })
             .catch((err: unknown) => {
@@ -45,36 +52,70 @@ export default function App() {
         return () => { active = false }
     }, [userId, reloadKey])
 
-    async function createGame(draft: GameDraft): Promise<string> {
-        const created = await createGameRequest(draft)
-        try {
-            setGames(await getGames())
-        } catch {
-            setGames((current) => [created, ...current])
-        }
-        return created.id
+    async function refreshGameLists(): Promise<void> {
+        const [allGames, filtered] = await Promise.all([
+            getGames(emptyGameFilters),
+            getGames(appliedFilters),
+        ])
+
+        setGames(allGames)
+        setFilteredGames(filtered)
     }
 
-    async function updateGame(id: string, draft: GameDraft): Promise<void> {
-    await updateGameRequest(id, draft)
+    async function createGame(draft: GameDraft): Promise<string> {
+    const created = await createGameRequest(draft)
+
     try {
-        setGames(await getGames())
+        await refreshGameLists()
     } catch {
-        // изменение уже сохранено, поэтому ошибку повторной загрузки не пробрасываем
-        setGames((current) => current.map((game) =>
-            game.id === id ? { ...draft, id: game.id } : game
-        ))
+        setGames(current => [created, ...current])
+
+        // Если обновить выборку не удалось, оставляем её прежней.
     }
+
+    return created.id
 }
 
+    async function updateGame(
+    id: string,
+    draft: GameDraft
+): Promise<Game> {
+    const updated = await updateGameRequest(id, draft)
+
+    setGames(current =>
+        current.map(game => game.id === id ? updated : game)
+    )
+
+    try {
+        setFilteredGames(await getGames(appliedFilters))
+    } catch {
+        // При ошибке обновления выборки оставляем прежние результаты.
+    }
+
+    return updated
+}
     async function deleteGame(id: string): Promise<void> {
     await deleteGameRequest(id)
+
+    setGames(current =>
+        current.filter(game => game.id !== id)
+    )
+
     try {
-        setGames(await getGames())
+        setFilteredGames(await getGames(appliedFilters))
     } catch {
-        setGames((current) => current.filter((game) => game.id !== id))
+        setFilteredGames(current =>
+            current.filter(game => game.id !== id)
+        )
     }
 }
+
+    async function applyGameFilters(filters: GameFilters): Promise<void> {
+        const result = await getGames(filters)
+
+        setFilteredGames(result)
+        setAppliedFilters(filters)
+    }
 
     const gate = loading
         ? <p role="status">Загружаем игры…</p>
@@ -101,7 +142,16 @@ export default function App() {
                 />
                 <Route element={<RequireAuth auth={auth} />}>
                     <Route element={gate}>
-                        <Route path="games" element={<GamesPage games={games} />} />
+                        <Route
+                            path="games"
+                            element={
+                                <GamesPage
+                                    games={filteredGames}
+                                    appliedFilters={appliedFilters}
+                                    onApplyFilters={applyGameFilters}
+                                />
+                            }
+                        />
                         <Route path="games/new" element={<NewGamePage onCreate={createGame} />} />
                         <Route path="games/:id" element={<GameDetailsPage games={games} onDelete={deleteGame} />} />
                         <Route path="games/:id/edit" element={<EditGamePage games={games} onUpdate={updateGame} />} />

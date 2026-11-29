@@ -1,61 +1,94 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { GameCard } from '../components/GameCard'
-import type { Game, GameStatus } from '../types/game'
+import { GameFiltersForm } from '../components/GameFiltersForm'
+import type { Game } from '../types/game'
+import type { GameFilters } from '../services/gameFilters'
+import { emptyGameFilters } from '../services/gameFilters'
 
-type GamesPageProps = { games: Game[] }
-
-type StatusFilter = GameStatus | 'all'
-
-const statusOptions: { value: StatusFilter; label: string }[] = [
-    { value: 'all', label: 'Все' },
-    { value: 'unplayed', label: 'Запланировано' },
-    { value: 'in_progress', label: 'В процессе' },
-    { value: 'complete', label: 'Пройдено' },
-]
-
-function isStatusFilter(value: string): value is StatusFilter {
-    return statusOptions.some((option) => option.value === value)
+type GamesPageProps = {
+    games: Game[]
+    appliedFilters: GameFilters
+    onApplyFilters: (filters: GameFilters) => Promise<void>
 }
 
-export function GamesPage({ games }: GamesPageProps) {
-    const [status, setStatus] = useState<StatusFilter>('all')
+export function GamesPage({
+    games,
+    appliedFilters,
+    onApplyFilters,
+}: GamesPageProps) {
+    const [pending, setPending] = useState(false)
+    const [error, setError] = useState('')
 
-    const visibleGames = games.filter((game) =>
-        status === 'all' || game.status === status
-    )
+    const hasFilters =
+        appliedFilters.query !== '' ||
+        appliedFilters.status !== 'all' ||
+        appliedFilters.genreId !== 'all'
+
+    async function handleApply(filters: GameFilters) {
+        if (pending) return
+
+        setPending(true)
+        setError('')
+
+        try {
+            await onApplyFilters(filters)
+        } catch (err: unknown) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Не удалось применить фильтры.'
+            )
+        } finally {
+            setPending(false)
+        }
+    }
 
     return (
         <section>
             <h1>Мои игры</h1>
+
             <Link to="/games/new">Добавить игру</Link>
 
-            <select
-                value={status}
-                onChange={(event) => {
-                    const value = event.target.value
-                    if (isStatusFilter(value)) {
-                        setStatus(value)
-                    }
-                }}
-            >
-                {statusOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                        {option.label}
-                    </option>
-                ))}
-            </select>
-            <button type="button" onClick={() => setStatus('all')}>
-                Сбросить фильтр
-            </button>
+            <GameFiltersForm
+                value={appliedFilters}
+                pending={pending}
+                onApply={handleApply}
+            />
 
-            {games.length === 0 ? (
-                <p>Игр пока нет.</p>
-            ) : visibleGames.length === 0 ? (
-                <p>Нет игр с выбранным статусом.</p>
+            {error ? (
+                <div role="alert">
+                    <p>{error}</p>
+                    <button
+                        type="button"
+                        onClick={() => handleApply(appliedFilters)}
+                        disabled={pending}
+                    >
+                        Повторить
+                    </button>
+                </div>
+            ) : pending ? (
+                <p role="status">Загружаем игры...</p>
+            ) : games.length === 0 ? (
+                hasFilters ? (
+                    <div>
+                        <p>По заданным фильтрам игры не найдены.</p>
+                        <button
+                            type="button"
+                            onClick={() => handleApply(emptyGameFilters)}
+                        >
+                            Сбросить фильтры
+                        </button>
+                    </div>
+                ) : (
+                    <div>
+                        <p>У тебя пока нет игр. Добавь свою первую игру!</p>
+                        <Link to="/games/new">Добавить игру</Link>
+                    </div>
+                )
             ) : (
-                <div className="task-list">
-                    {visibleGames.map((game) => (
+                <div className="game-list">
+                    {games.map((game) => (
                         <GameCard key={game.id} game={game} />
                     ))}
                 </div>

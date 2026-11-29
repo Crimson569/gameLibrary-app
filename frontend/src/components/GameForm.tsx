@@ -21,21 +21,20 @@ export function GameForm(props: GameFormProps) {
 
     const { load, retry } = useGenres()
     const genres = load.status === 'success' ? load.data : []
-    const selectedGenreExists = genres.some((genre) => genre.id === draft.genre)
+    const selectedGenreExists = genres.some((genre) => genre.id === draft.genreId)
     const canSave = load.status === 'success' && selectedGenreExists
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
         if (pending) return
 
-        if (!canSave) {
-            setError('Дождитесь справочника и выберите доступный жанр.')
+        if (load.status !== 'success') {
+            setError('Дождитесь загрузки справочника жанров.')
             return
         }
 
         const title = draft.title.trim()
         const description = draft.description.trim()
-        const genre = draft.genre.trim()
 
         if (title.length < 3 || title.length > 100) {
             setError('Название должно содержать от 3 до 100 символов.')
@@ -47,8 +46,13 @@ export function GameForm(props: GameFormProps) {
             return
         }
 
-        if (!genre) {
-            setError('Укажите жанр игры.')
+        if (!draft.genreId) {
+            setError('Выберите жанр игры.')
+            return
+        }
+
+        if (!genres.some(genre => genre.id === draft.genreId)) {
+            setError('Выбранный жанр отсутствует в справочнике. Выберите другой.')
             return
         }
 
@@ -57,9 +61,18 @@ export function GameForm(props: GameFormProps) {
         try {
             setPending(true)
             setSubmitError('')
-            await props.onSave({ ...draft, title, description, genre })
+
+            await props.onSave({
+                ...draft,
+                title,
+                description,
+            })
         } catch (err: unknown) {
-            setSubmitError(err instanceof Error ? err.message : 'Не удалось сохранить запись.')
+            setSubmitError(
+                err instanceof Error
+                    ? err.message
+                    : 'Не удалось сохранить запись.'
+            )
         } finally {
             setPending(false)
         }
@@ -92,19 +105,27 @@ export function GameForm(props: GameFormProps) {
             />
 
             <label htmlFor="game-genre">Жанр</label>
-            <select id="game-genre" value={draft.genre} required
+            <select
+                id="game-genre"
+                value={draft.genreId}
+                required
                 disabled={load.status !== 'success' || genres.length === 0}
-                onChange={(event) => setDraft({
-                    ...draft, genre: event.target.value,
-                })}>
+                onChange={event =>
+                    setDraft({ ...draft, genreId: event.target.value })
+                }
+            >
                 <option value="">Выберите жанр</option>
-                {draft.genre !== '' && !selectedGenreExists && (
-                    <option value={draft.genre} disabled>
-                        Текущий код: {draft.genre} — выберите доступный жанр
+
+                {draft.genreId !== '' && !selectedGenreExists && (
+                    <option value={draft.genreId} disabled>
+                        Недоступный жанр — выберите другой
                     </option>
                 )}
-                {genres.map((genre) => (
-                    <option key={genre.id} value={genre.id}>{genre.name}</option>
+
+                {genres.map(genre => (
+                    <option key={genre.id} value={genre.id}>
+                        {genre.name}
+                    </option>
                 ))}
             </select>
             {load.status === 'loading' && (
@@ -135,9 +156,9 @@ export function GameForm(props: GameFormProps) {
                     handleStatusChange(e.target.value as GameStatus)
                 }
             >
-                <option value="todo">Запланировано</option>
+                <option value="unplayed">Запланировано</option>
                 <option value="in_progress">В процессе</option>
-                <option value="done">Пройдено</option>
+                <option value="complete">Пройдено</option>
             </select>
 
             {error && <p role="alert">{error}</p>}

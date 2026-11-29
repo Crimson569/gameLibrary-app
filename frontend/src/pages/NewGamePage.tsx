@@ -10,7 +10,7 @@ const emptyGame: GameDraft = {
     title: '',
     description: '',
     status: 'unplayed',
-    genre: '',
+    genreId: '',
 }
 
 export function NewGamePage({ onCreate }: NewGamePageProps) {
