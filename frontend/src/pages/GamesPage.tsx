@@ -1,7 +1,9 @@
+
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { GameCard } from '../components/GameCard'
 import { GameFiltersForm } from '../components/GameFiltersForm'
+import { GameSummary } from '../components/GameSummary'
 import type { Game } from '../types/game'
 import type { GameFilters } from '../services/gameFilters'
 import { emptyGameFilters } from '../services/gameFilters'
@@ -47,6 +49,8 @@ export function GamesPage({
     return (
         <section>
             <h1>Мои игры</h1>
+
+            <GameSummary games={games} />
 
             <Link to="/games/new">Добавить игру</Link>
 
