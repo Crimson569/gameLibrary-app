@@ -2,6 +2,7 @@ import type { Game } from "../types/game"
 import type { GameDraft } from "../types/game"
 import { supabase } from "../lib/supabase"
 import type { GameFilters } from "./gameFilters"
+import { apiFetch } from "./api"
 
 type GameRow = {
     id: string
@@ -14,8 +15,14 @@ type GameRow = {
 }
 
 const gameColumns = `
-    id, title, description, status, genre_id, created_at,
-    genres(id, name)
+    id,
+    owner_id,
+    genre_id,
+    title,
+    description,
+    status,
+    created_at,
+    genres!games_genre_id_fkey(id, name)
 `
 
 function fromRow(row: GameRow): Game {
@@ -72,18 +79,28 @@ export async function getGames(filters: GameFilters): Promise<Game[]> {
     return data.map(fromRow)
 }
 
-export async function createGame(draft: GameDraft): Promise<Game> {
-    const { data, error } = await supabase
-        .from('games')
-        .insert(toWrite(draft))
-        .select(gameColumns)
-        .single()
-        .overrideTypes<GameRow, { merge: false }>()
 
-    if (error) throw new Error(`Не удалось создать игру: ${error.message}`)
+export async function createGame(
+    draft: GameDraft,
+    accessToken: string
+): Promise<Game> {
+    const data = await apiFetch<GameRow>(
+        '/api/games',
+        accessToken,
+        {
+            method: 'POST',
+            body: JSON.stringify({
+                title: draft.title.trim(),
+                description: draft.description.trim(),
+                status: draft.status,
+                genreId: draft.genreId,
+            }),
+        }
+    )
 
     return fromRow(data)
 }
+
 
 export async function updateGame(
     id: string,

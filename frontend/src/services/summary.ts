@@ -1,4 +1,3 @@
-import type { Game } from '../types/game'
 
 export type GameSummary = {
     total: number
@@ -6,18 +5,24 @@ export type GameSummary = {
     completionRate: number
 }
 
-export async function getGameSummary(items: Game[]): Promise<GameSummary> {
+export async function getGameSummary(
+    accessToken: string,
+    from: string,
+    to: string
+): Promise<GameSummary> {
     const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
 
-    const response = await fetch(`${apiBaseUrl}/api/summary/games`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            items: items.map(({ status }) => ({ status })),
-        }),
-    })
+    const params = new URLSearchParams({ from, to })
+
+    const response = await fetch(
+        `${apiBaseUrl}/api/summary?${params.toString()}`,
+        {
+            method: 'GET',
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+            },
+        }
+    )
 
     const payload = await response.json().catch(() => null)
 

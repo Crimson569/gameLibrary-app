@@ -63,52 +63,68 @@ export default function App() {
     }
 
     async function createGame(draft: GameDraft): Promise<string> {
-    const created = await createGameRequest(draft)
+        if (auth.status !== 'authenticated') {
+            throw new Error('Для создания игры необходимо войти в аккаунт')
+        }
 
-    try {
-        await refreshGameLists()
-    } catch {
-        setGames(current => [created, ...current])
+        console.log('Auth status:', auth.status)
 
-        // Если обновить выборку не удалось, оставляем её прежней.
+        if (auth.status === 'authenticated') {
+            console.log(
+                'Access token exists:',
+                Boolean(auth.session.access_token)
+            )
+        }
+
+        const created = await createGameRequest(
+            draft,
+            auth.session.access_token
+        )
+
+        try {
+            await refreshGameLists()
+        } catch {
+            setGames(current => [created, ...current])
+
+            // Если обновить выборку не удалось, оставляем её прежней.
+        }
+
+        return created.id
     }
-
-    return created.id
-}
 
     async function updateGame(
-    id: string,
-    draft: GameDraft
-): Promise<Game> {
-    const updated = await updateGameRequest(id, draft)
+        id: string,
+        draft: GameDraft
+    ): Promise<Game> {
+        const updated = await updateGameRequest(id, draft)
 
-    setGames(current =>
-        current.map(game => game.id === id ? updated : game)
-    )
+        setGames(current =>
+            current.map(game => game.id === id ? updated : game)
+        )
 
-    try {
-        setFilteredGames(await getGames(appliedFilters))
-    } catch {
-        // При ошибке обновления выборки оставляем прежние результаты.
+        try {
+            setFilteredGames(await getGames(appliedFilters))
+        } catch {
+            // При ошибке обновления выборки оставляем прежние результаты.
+        }
+
+        return updated
     }
-
-    return updated
-}
     async function deleteGame(id: string): Promise<void> {
-    await deleteGameRequest(id)
+        await deleteGameRequest(id)
 
-    setGames(current =>
-        current.filter(game => game.id !== id)
-    )
-
-    try {
-        setFilteredGames(await getGames(appliedFilters))
-    } catch {
-        setFilteredGames(current =>
+        setGames(current =>
             current.filter(game => game.id !== id)
         )
+
+        try {
+            setFilteredGames(await getGames(appliedFilters))
+        } catch {
+            setFilteredGames(current =>
+                current.filter(game => game.id !== id)
+            )
+        }
     }
-}
 
     async function applyGameFilters(filters: GameFilters): Promise<void> {
         const result = await getGames(filters)
