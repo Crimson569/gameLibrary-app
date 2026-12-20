@@ -10,7 +10,33 @@ export class ApiError extends Error {
     public readonly details: unknown
 
     constructor(status: number, details: unknown) {
-        super(`API request failed with status ${status}`)
+        let message = `Ошибка API: ${status}`
+
+        if (status === 401) {
+            message = 'Необходимо повторно войти в аккаунт.'
+        } else if (status === 400) {
+            message = 'Проверьте корректность введённых данных.'
+        } else if (status === 404) {
+            message = 'Запрашиваемый ресурс не найден.'
+        } else if (status === 409) {
+            message = 'Такая запись уже существует.'
+        } else if (status >= 500) {
+            message = 'Ошибка сервера. Попробуйте позже.'
+        }
+
+        if (
+            status !== 401 &&
+            status < 500 &&
+            details &&
+            typeof details === 'object' &&
+            'message' in details &&
+            typeof details.message === 'string'
+        ) {
+            message = details.message
+        }
+
+        super(message)
+
         this.name = 'ApiError'
         this.status = status
         this.details = details
@@ -27,10 +53,18 @@ export async function apiFetch<T>(
     headers.set('Content-Type', 'application/json')
     headers.set('Authorization', `Bearer ${accessToken}`)
 
-    const response = await fetch(`${apiBaseUrl}${path}`, {
-        ...init,
-        headers,
-    })
+    let response: Response
+
+    try {
+        response = await fetch(`${apiBaseUrl}${path}`, {
+            ...init,
+            headers,
+        })
+    } catch {
+        throw new Error(
+            'API недоступен. Проверьте подключение и попробуйте снова.'
+        )
+    }
 
     const payload = await response.json().catch(() => null)
 

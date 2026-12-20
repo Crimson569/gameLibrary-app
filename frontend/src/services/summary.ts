@@ -1,4 +1,4 @@
-import { apiBaseUrl } from './api'
+import { apiFetch } from './api'
 
 export type GameSummary = {
     total: number
@@ -14,23 +14,11 @@ export async function getGameSummary(
 
     const params = new URLSearchParams({ from, to })
 
-    const response = await fetch(
-        `${apiBaseUrl}/api/summary?${params.toString()}`,
+    return apiFetch<GameSummary>(
+        `/api/summary?${params.toString()}`,
+        accessToken,
         {
             method: 'GET',
-            headers: {
-                Authorization: `Bearer ${accessToken}`,
-            },
         }
     )
-
-    const payload = await response.json().catch(() => null)
-
-    if (!response.ok) {
-        throw new Error(
-            payload?.error?.message ?? `Ошибка API: ${response.status}`
-        )
-    }
-
-    return payload.data as GameSummary
 }

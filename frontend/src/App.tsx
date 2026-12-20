@@ -67,15 +67,6 @@ export default function App() {
             throw new Error('Для создания игры необходимо войти в аккаунт')
         }
 
-        console.log('Auth status:', auth.status)
-
-        if (auth.status === 'authenticated') {
-            console.log(
-                'Access token exists:',
-                Boolean(auth.session.access_token)
-            )
-        }
-
         const created = await createGameRequest(
             draft,
             auth.session.access_token
