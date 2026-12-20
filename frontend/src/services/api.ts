@@ -1,4 +1,9 @@
-const apiBaseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+export const apiBaseUrl =
+    import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '')
+
+if (!apiBaseUrl) {
+    throw new Error('Не настроена переменная VITE_API_BASE_URL')
+}
 
 export class ApiError extends Error {
     public readonly status: number

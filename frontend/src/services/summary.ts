@@ -1,3 +1,4 @@
+import { apiBaseUrl } from './api'
 
 export type GameSummary = {
     total: number
@@ -10,7 +11,6 @@ export async function getGameSummary(
     from: string,
     to: string
 ): Promise<GameSummary> {
-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
 
     const params = new URLSearchParams({ from, to })
 
