@@ -27,8 +27,8 @@ const gameColumns = `
 
 app.use(cors({
     origin: frontendOrigin,
-    methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Authorization', 'Content-Type'],
 }))
 
 app.use(express.json({ limit: '100kb' }))
@@ -304,6 +304,8 @@ const errorHandler: ErrorRequestHandler = (
 
 app.use(errorHandler)
 
-app.listen(port, () => {
-    console.log(`Backend server is running on port ${port}`)
+app.listen(port, config.host, () => {
+    console.log(
+        `API is listening on ${config.host}:${port}`
+    )
 })

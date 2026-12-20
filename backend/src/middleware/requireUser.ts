@@ -1,4 +1,3 @@
-
 import type { Request, Response, NextFunction } from 'express'
 import { supabase } from '../supabase.js'
 import { HttpError } from '../parser.js'
